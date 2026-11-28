@@ -5,7 +5,7 @@
    "duracoes": [
     null,
     null,
-    null,
+    51.1,
     null,
     null,
     null,
@@ -98,7 +98,7 @@
    "capitulos": 88,
    "status": "narrando",
    "erro": null,
-   "prontos": 0
+   "prontos": 1
   }
  ]
 }
