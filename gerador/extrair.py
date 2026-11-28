@@ -16,6 +16,26 @@ def limpar(t):
     return re.sub(r"\s+", " ", t).strip()
 
 
+# partes que não são o livro em si: não são narradas
+PULAR = re.compile(
+    r"^\W*(capa|cover|contra[- ]?capa|orelhas?|ficha|cataloga|cr[ée]ditos|copyright|dados de copyright|"
+    r"direitos|sum[áa]rio|[íi]ndice|contents|table of contents|title ?page|folha de rosto|p[áa]gina de rosto|"
+    r"outras obras|do mesmo autor|also by|about the publisher|sobre a obra|sobre a editora|le ?livros|"
+    r"ebook|e-book|isbn)\b", re.I)
+
+
+def eh_extra(cap):
+    """Capa, contracapa, orelhas, ficha, sumário, aviso de copyright etc."""
+    if cap.get("_pre") and palavras(cap["paras"]) < 600:
+        return True  # texto antes do 1º item do sumário (folha de rosto, aviso de copyright)
+    if PULAR.match(cap.get("titulo") or "") or (cap["paras"] and PULAR.match(cap["paras"][0])):
+        return True
+    ps = cap["paras"]
+    if len(ps) >= 5 and sum(bool(re.search(r"(\.{3,}|\s)\d{1,4}$", p)) for p in ps) > 0.5 * len(ps):
+        return True  # parece um sumário (linhas terminando em nº de página)
+    return False
+
+
 def palavras(paras):
     return sum(len(p.split()) for p in paras)
 
@@ -148,21 +168,21 @@ def ler_pdf(caminho):
                 paras.append(txt)
     inicio_pag.append(len(paras))
 
-    toc = [t for t in doc.get_toc() if t[0] == 1]
-    if len(toc) < 3:
-        toc = [t for t in doc.get_toc() if t[0] <= 2]
+    toc = [t for t in doc.get_toc() if t[0] <= 2]
     caps = []
     if len(toc) >= 2:
         marcas = sorted({(inicio_pag[max(0, min(p - 1, len(paginas) - 1))], limpar(t)) for _, t, p in toc if p > 0})
         if marcas and marcas[0][0] > 0:
-            marcas.insert(0, (0, ""))
+            marcas.insert(0, (0, "\0pre"))
         for i, (ini, tit) in enumerate(marcas):
             fim = marcas[i + 1][0] if i + 1 < len(marcas) else len(paras)
             ps = paras[ini:fim]
-            if ps and limpar(ps[0]).lower() == tit.lower():
-                ps = ps[1:]
+            junto = lambda x: re.sub(r"\W+", "", x).lower()
+            while ps and tit and junto(ps[0]) and junto(ps[0]) in junto(tit) + junto(tit):
+                ps = ps[1:]  # tira o título repetido no texto
             if ps:
-                caps.append({"titulo": tit, "paras": ps})
+                pre = tit == "\0pre"
+                caps.append({"titulo": "" if pre else tit, "paras": ps, "_pre": pre})
     else:
         caps = [{"titulo": "", "paras": paras}]
     meta = doc.metadata or {}
@@ -211,11 +231,12 @@ def ler_txt(caminho):
 
 # ---------------------------------------------------------------- utilidades
 def juntar_pequenos(caps, minimo=120):
-    """Junta capítulos minúsculos (folha de rosto, epígrafe) ao seguinte."""
+    """Remove capa/sumário etc. e junta capítulos minúsculos (epígrafe, título de parte) ao seguinte."""
+    caps = [c for c in caps if not eh_extra(c)] or caps
     out, pendente = [], None
     for c in caps:
         if pendente:
-            c = {"titulo": c["titulo"] or pendente["titulo"], "paras": pendente["paras"] + c["paras"]}
+            c = {"titulo": c["titulo"] or pendente["titulo"], "paras": pendente["paras"] + c["paras"], "_pre": c.get("_pre")}
             pendente = None
         if palavras(c["paras"]) < minimo:
             pendente = c
@@ -272,7 +293,9 @@ def extrair(caminho, max_palavras=3000, primeira=150):
     leitor = {".epub": ler_epub, ".pdf": ler_pdf, ".docx": ler_docx, ".txt": ler_txt, ".md": ler_txt,
               ".markdown": ler_txt, ".html": ler_html, ".htm": ler_html, ".xhtml": ler_html}[ext]
     titulo, autor, caps = leitor(caminho)
-    caps = [c for c in caps if c["paras"]]
+    caps = [c for c in caps if c["paras"] and not eh_extra(c)] or [c for c in caps if c["paras"]]
+    for c in caps:
+        c.pop("_pre", None)
     for i, c in enumerate(caps, 1):
         c["titulo"] = c["titulo"] or f"Parte {i}"
     return titulo, autor, fatiar(caps, max_palavras, primeira)

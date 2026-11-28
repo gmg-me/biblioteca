@@ -283,6 +283,7 @@ async function vigiarNarracao() {
     document.querySelectorAll("#l-texto section.sem-audio").forEach((s) => {
       if (temAudio(+s.dataset.c)) s.classList.remove("sem-audio");
     });
+    if (L.cap >= 0) prepararProxima(L.cap + 1);
     if (querTocar && L.cap < 0) {
       const pos = LS.get("pos:" + slug, { c: 0, t: 0 });
       if (temAudio(pos.c)) { querTocar = false; carregarCap(pos.c, pos.t || 0, true); }
@@ -309,6 +310,7 @@ function fecharLivro() {
   salvarPos();
   audio.pause();
   if (L.url) URL.revokeObjectURL(L.url);
+  if (L.prox) URL.revokeObjectURL(L.prox.url);
   audio.removeAttribute("src");
   L = null;
   $("#l-painel").hidden = true;
@@ -383,22 +385,34 @@ async function carregarCap(c, t = 0, tocar = true) {
   if (!L || !temAudio(c)) return false;
   const slug = L.slug;
   const pedido = (L.carregando = Symbol());
-  $("#p-cap").textContent = `${L.livro.capitulos[c].titulo} · carregando…`;
+  // caminho rápido (troca de faixa): a próxima já está pronta na memória → troca sem esperar nada
+  const pronta = L.prox && L.prox.c === c && L.prox.slug === slug ? L.prox : null;
+  if (!pronta) $("#p-cap").textContent = `${L.livro.capitulos[c].titulo} · carregando…`;
   try {
-    const [blob] = await Promise.all([audioBlob(slug, c), carregarTempos(c)]);
-    if (!L || L.carregando !== pedido) return false;
-    if (L.url) URL.revokeObjectURL(L.url);
-    L.url = URL.createObjectURL(blob);
+    let url;
+    if (pronta) { url = pronta.url; L.prox = null; }
+    else {
+      const [blob] = await Promise.all([audioBlob(slug, c), carregarTempos(c)]);
+      if (!L || L.carregando !== pedido) return false;
+      url = URL.createObjectURL(blob);
+    }
+    if (L.url && L.url !== url) URL.revokeObjectURL(L.url);
+    L.url = url;
     L.cap = c;
-    audio.src = L.url;
+    L.segAtivos = [];
+    audio.src = url;
     audio.playbackRate = LS.get("vel", 1);
-    await new Promise((ok) => audio.addEventListener("loadedmetadata", ok, { once: true }));
-    audio.currentTime = Math.min(t, (audio.duration || 1e9) - 0.5);
+    if (tocar && t < 0.1) audio.play().catch(() => {}); // toca já; o resto acontece em paralelo
+    if (t >= 0.1) {
+      await new Promise((ok) => audio.addEventListener("loadedmetadata", ok, { once: true }));
+      audio.currentTime = Math.min(t, (audio.duration || 1e9) - 0.5);
+      if (tocar) await audio.play().catch(() => {});
+    }
     $("#p-cap").textContent = L.livro.capitulos[c].titulo;
+    carregarTempos(c).catch(() => {});
     salvarPos();
     sessaoMidia();
-    if (tocar) await audio.play().catch(() => {});
-    prebaixar(c + 1);
+    prepararProxima(c + 1);
     return true;
   } catch (e) {
     $("#p-cap").textContent = e.message;
@@ -406,8 +420,16 @@ async function carregarCap(c, t = 0, tocar = true) {
   }
 }
 
-function prebaixar(c) {
-  if (L && temAudio(c)) { const s = L.slug; audioBlob(s, c).catch(() => {}); }
+/** Deixa a próxima faixa decodificável na memória (blob + URL) para a troca ser instantânea. */
+async function prepararProxima(c) {
+  if (!L || !temAudio(c) || (L.prox && L.prox.c === c)) return;
+  const slug = L.slug;
+  try {
+    const [blob] = await Promise.all([audioBlob(slug, c), carregarTempos(c)]);
+    if (!L || L.slug !== slug || L.cap !== c - 1) return;
+    if (L.prox) URL.revokeObjectURL(L.prox.url);
+    L.prox = { c, slug, url: URL.createObjectURL(blob) };
+  } catch {}
 }
 
 /* -------- destaque da frase atual */
