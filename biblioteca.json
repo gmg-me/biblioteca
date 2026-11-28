@@ -1,29 +1,3 @@
 {
- "livros": [
-  {
-   "slug": "a-elegancia-do-ourico-muriel-barbery",
-   "duracoes": [
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null,
-    null
-   ],
-   "titulo": "A Elegância do Ouriço",
-   "autor": "Muriel Barbery",
-   "arquivo": "A Elegancia do Ourico - Muriel Barbery.pdf",
-   "capitulos": 13,
-   "status": "narrando",
-   "erro": null,
-   "prontos": 0
-  }
- ]
+ "livros": []
 }
