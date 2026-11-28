@@ -221,6 +221,9 @@ def apagar(slug):
     idx["livros"] = [l for l in idx["livros"] if l["slug"] != slug]
     salvar_indice(idx)
     git("rm", "-r", "-q", "--cached", "--sparse", "--ignore-unmatch", f"biblioteca/{slug}", check=False)
+    for f in os.listdir(ENTRADA):  # tira também o original da fila, senão ele é narrado de novo
+        if not f.startswith(".") and slugify(os.path.splitext(f)[0]) == slug:
+            os.remove(os.path.join(ENTRADA, f))
     subprocess.run(["rm", "-rf", os.path.join(BIB, slug)])
     publicar(f"Apagado: {slug}")
 

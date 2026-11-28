@@ -47,6 +47,6 @@ jobs:
           SLUG: ${{ github.event.inputs.apagar }}
         run: python gerador/narrar.py --apagar "$SLUG"
 
+      # depois de apagar, continua narrando o que sobrou na fila
       - name: Narrar
-        if: ${{ github.event.inputs.apagar == '' || github.event.inputs.apagar == null }}
         run: python gerador/narrar.py

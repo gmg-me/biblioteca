@@ -167,6 +167,11 @@ $("#b-config").onclick = () => (location.hash = "#/config");
 async function apagarLivro(l) {
   if (!confirm(`Apagar “${l.titulo}” do repositório?`)) return;
   try {
+    // a narração em andamento bloquearia a exclusão (mesma fila): cancela; o resto retoma depois
+    for (const st of ["in_progress", "queued"]) {
+      const r = await (await gh(`/actions/workflows/narrar.yml/runs?status=${st}&per_page=20`)).json();
+      for (const run of r.workflow_runs || []) await gh(`/actions/runs/${run.id}/cancel`, { method: "POST" });
+    }
     await gh("/actions/workflows/narrar.yml/dispatches", {
       method: "POST",
       body: JSON.stringify({ ref: "main", inputs: { apagar: l.slug } }),
