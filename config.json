@@ -2,7 +2,7 @@
   "voz": "pt-BR-ThalitaMultilingualNeural",
   "velocidade": "+0%",
   "tom": "+0Hz",
-  "capitulos_em_paralelo": 5,
-  "max_palavras_por_faixa": 500,
+  "capitulos_em_paralelo": 6,
+  "max_palavras_por_faixa": 3000,
   "palavras_primeira_faixa": 150
 }

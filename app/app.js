@@ -253,7 +253,9 @@ async function abrirLivro(slug) {
   audio.playbackRate = LS.get("vel", 1);
   $("#p-vel").textContent = fmtVel(audio.playbackRate);
 
-  const pos = LS.get("pos:" + slug, { c: 0, t: 0, y: 0 });
+  let pos = LS.get("pos:" + slug, null);
+  if (!pos || (pos.n != null && pos.n !== livro.capitulos.length) || pos.c >= livro.capitulos.length)
+    LS.set("pos:" + slug, (pos = { c: 0, t: 0, y: 0, n: livro.capitulos.length }));
   window.scrollTo(0, pos.y || 0);
   if (temAudio(pos.c)) {
     await carregarCap(pos.c, pos.t || 0, false);
@@ -285,7 +287,7 @@ async function vigiarNarracao() {
       const pos = LS.get("pos:" + slug, { c: 0, t: 0 });
       if (temAudio(pos.c)) { querTocar = false; carregarCap(pos.c, pos.t || 0, true); }
     }
-    if (meta.status === "pronto") return;
+    if (meta.status === "pronto" && !querTocar) return;
   }
   pollLer = setTimeout(vigiarNarracao, 8000);
 }
@@ -462,14 +464,12 @@ $("#p-play").onclick = async () => {
   destravarAudio();
   if (L.cap < 0) {
     const pos = LS.get("pos:" + L.slug, { c: 0, t: 0 });
-    let c = pos.c;
-    while (c < L.livro.capitulos.length && !temAudio(c)) c++;
-    if (c >= L.livro.capitulos.length) {
+    if (!temAudio(pos.c)) {
       querTocar = true;
-      $("#p-cap").textContent = "Narrando o primeiro trecho… começa a tocar sozinho.";
+      $("#p-cap").textContent = (pos.c === 0 ? "Narrando o começo do livro" : "Narrando este trecho") + "… começa a tocar sozinho.";
       return vigiarNarracao();
     }
-    return carregarCap(c, c === pos.c ? pos.t : 0, true);
+    return carregarCap(pos.c, pos.t || 0, true);
   }
   audio.play().catch(() => {});
 };
@@ -498,14 +498,20 @@ audio.addEventListener("timeupdate", () => {
 audio.addEventListener("ended", async () => {
   if (!L || L.cap < 0) return;
   const prox = L.cap + 1;
-  if (prox < L.livro.capitulos.length && temAudio(prox)) await carregarCap(prox, 0, true);
-  else { $("#p-cap").textContent = prox >= L.livro.capitulos.length ? "Fim do livro" : "Próximo capítulo ainda sem áudio"; salvarPos(); }
+  if (prox >= L.livro.capitulos.length) { $("#p-cap").textContent = "Fim do livro"; return salvarPos(); }
+  if (temAudio(prox)) return carregarCap(prox, 0, true);
+  // a narração ainda não chegou aqui: guarda a posição e continua assim que o áudio chegar
+  LS.set("pos:" + L.slug, { c: prox, t: 0, y: Math.round(scrollY), n: L.livro.capitulos.length });
+  L.cap = -1;
+  querTocar = true;
+  $("#p-cap").textContent = "Narrando o próximo trecho… continua sozinho.";
+  vigiarNarracao();
 });
 
 function salvarPos() {
   if (!L) return;
   const ant = LS.get("pos:" + L.slug, { c: 0, t: 0 });
-  LS.set("pos:" + L.slug, { c: L.cap >= 0 ? L.cap : ant.c, t: L.cap >= 0 ? audio.currentTime : ant.t, y: Math.round(scrollY) });
+  LS.set("pos:" + L.slug, { c: L.cap >= 0 ? L.cap : ant.c, t: L.cap >= 0 ? audio.currentTime : ant.t, y: Math.round(scrollY), n: L.livro.capitulos.length });
 }
 let tScroll = 0;
 window.addEventListener("scroll", () => { if (L && Date.now() - tScroll > 1500) { tScroll = Date.now(); salvarPos(); atualizarProgresso(); } }, { passive: true });
