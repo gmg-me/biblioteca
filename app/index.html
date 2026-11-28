@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Leitor">
+<meta name="theme-color" content="#f4ecd8">
+<title>Leitor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Configuração (primeiro uso) -->
+<section id="v-config" class="view" hidden>
+  <h1>Configurar</h1>
+  <p class="nota">Repositório privado onde ficam os livros e um token <i>fine-grained</i> com acesso só a ele
+    (Contents: Read and write · Actions: Read and write).</p>
+  <label>Usuário do GitHub<input id="c-owner" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <label>Repositório<input id="c-repo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="biblioteca"></label>
+  <label>Token<input id="c-token" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
+  <button id="c-salvar" class="btn">Salvar</button>
+  <p id="c-msg" class="nota"></p>
+</section>
+
+<!-- Biblioteca -->
+<section id="v-bib" class="view" hidden>
+  <header class="topo">
+    <h1>Biblioteca</h1>
+    <div>
+      <button id="b-editar" class="link">Editar</button>
+      <label class="link" for="b-arquivo">Adicionar</label>
+      <input id="b-arquivo" type="file" hidden>
+    </div>
+  </header>
+  <p id="b-aviso" class="nota" hidden></p>
+  <ul id="b-lista"></ul>
+  <p id="b-vazio" class="nota" hidden>Nenhum livro ainda. Toque em “Adicionar”.</p>
+  <footer class="rodape"><button id="b-config" class="link">Configurações</button></footer>
+</section>
+
+<!-- Leitor -->
+<section id="v-ler" class="view" hidden>
+  <div id="l-progresso"><div></div></div>
+  <header class="topo fino">
+    <button id="l-voltar" class="link">‹ Biblioteca</button>
+    <button id="l-menu" class="link">Aa</button>
+  </header>
+  <div id="l-painel" hidden>
+    <button class="link" data-fonte="-1">A−</button>
+    <button class="link" data-fonte="1">A+</button>
+    <button class="link" id="l-seguir">Seguir narração: sim</button>
+    <button class="link" id="l-offline">Baixar para ouvir offline</button>
+    <span id="l-offline-msg" class="nota"></span>
+  </div>
+  <article id="l-texto"></article>
+  <nav id="player">
+    <div class="linha">
+      <span id="p-cap" class="cap"></span>
+    </div>
+    <input id="p-barra" type="range" min="0" max="1000" value="0" step="1">
+    <div class="linha controles">
+      <span id="p-tempo" class="tempo">0:00</span>
+      <button id="p-voltar" aria-label="Voltar 15s">↺15</button>
+      <button id="p-play" class="play" aria-label="Tocar">▶</button>
+      <button id="p-avancar" aria-label="Avançar 15s">15↻</button>
+      <button id="p-vel" class="vel">1,0×</button>
+    </div>
+  </nav>
+  <audio id="audio" preload="auto"></audio>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>

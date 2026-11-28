@@ -1,0 +1,59 @@
+:root {
+  --fundo: #f4ecd8;
+  --tinta: #5b4636;
+  --suave: #9a8571;
+  --linha: #e2d6bb;
+  --destaque: #ead9a8;
+  --fonte: 19px;
+  --seg-top: env(safe-area-inset-top);
+  --seg-bot: env(safe-area-inset-bottom);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--fundo); color: var(--tinta); }
+body { font: 17px/1.5 -apple-system, system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+.view { padding: calc(var(--seg-top) + 12px) 20px calc(var(--seg-bot) + 20px); max-width: 720px; margin: 0 auto; }
+h1 { font: 600 28px Georgia, serif; margin: 8px 0 16px; }
+.nota { color: var(--suave); font-size: 14px; }
+.link { background: none; border: 0; padding: 6px 0 6px 14px; color: var(--tinta); cursor: pointer; font-size: 16px; }
+.btn { background: var(--tinta); color: var(--fundo); border: 0; border-radius: 10px; padding: 12px 20px; margin-top: 8px; }
+label { display: block; margin: 12px 0; font-size: 14px; color: var(--suave); }
+label input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--linha);
+  border-radius: 10px; background: #fbf6ea; font-size: 16px; }
+
+.topo { display: flex; justify-content: space-between; align-items: center; }
+.topo.fino { position: sticky; top: 0; background: var(--fundo); padding: calc(var(--seg-top) + 4px) 0 4px;
+  margin: calc(-1 * var(--seg-top) - 12px) 0 0; z-index: 2; }
+.topo.fino .link:first-child { padding-left: 0; }
+.rodape { margin-top: 40px; text-align: center; }
+
+/* Biblioteca: só títulos */
+#b-lista { list-style: none; margin: 0; padding: 0; }
+#b-lista li { display: flex; align-items: center; border-bottom: 1px solid var(--linha); }
+#b-lista .t { flex: 1; padding: 16px 0; font: 19px Georgia, serif; cursor: pointer; }
+#b-lista .s { color: var(--suave); font: 13px -apple-system, system-ui, sans-serif; display: block; margin-top: 2px; }
+#b-lista .x { display: none; background: none; border: 0; color: #a33; padding: 12px 0 12px 12px; }
+#b-lista.editando .x { display: block; }
+
+/* Leitor */
+#l-progresso { position: fixed; top: 0; left: 0; right: 0; height: calc(var(--seg-top) + 3px); z-index: 3; pointer-events: none; }
+#l-progresso div { position: absolute; bottom: 0; left: 0; height: 3px; width: 0; background: var(--tinta); opacity: .55; transition: width .4s; }
+#l-painel { display: flex; flex-wrap: wrap; gap: 4px 0; padding: 4px 0 12px; border-bottom: 1px solid var(--linha); }
+#l-painel .link:first-child { padding-left: 0; }
+#l-texto { font: var(--fonte)/1.65 Georgia, "Iowan Old Style", serif; padding-bottom: 180px; hyphens: auto; -webkit-hyphens: auto; }
+#l-texto section { content-visibility: auto; contain-intrinsic-size: auto 2000px; }
+#l-texto h2 { font-size: 1.25em; font-weight: 600; margin: 2.2em 0 1em; text-align: center; }
+#l-texto p { margin: 0 0 .9em; text-align: justify; text-indent: 1.2em; }
+#l-texto .f { border-radius: 3px; transition: background .25s; cursor: pointer; }
+#l-texto .f.on { background: var(--destaque); }
+#l-texto .sem-audio h2::after { content: " · ainda sem áudio"; font: 13px -apple-system, sans-serif; color: var(--suave); }
+
+#player { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(244, 236, 216, .96);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-top: 1px solid var(--linha);
+  padding: 8px 20px calc(var(--seg-bot) + 8px); z-index: 3; }
+#player .linha { display: flex; align-items: center; justify-content: space-between; max-width: 680px; margin: 0 auto; }
+#player .cap { font-size: 13px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#player .controles button { background: none; border: 0; font-size: 18px; padding: 6px 10px; min-width: 52px; }
+#player .play { font-size: 26px !important; }
+#player .tempo, #player .vel { font-size: 13px !important; color: var(--suave); min-width: 52px; font-variant-numeric: tabular-nums; }
+#p-barra { display: block; width: 100%; max-width: 680px; margin: 6px auto; accent-color: var(--tinta); }

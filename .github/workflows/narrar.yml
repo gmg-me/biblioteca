@@ -1,0 +1,52 @@
+name: narrar
+
+on:
+  push:
+    branches: [main]
+    paths: ["entrada/**"]
+  workflow_dispatch:
+    inputs:
+      apagar:
+        description: "slug do livro a apagar (vazio = só processar entrada/)"
+        required: false
+        default: ""
+
+concurrency:
+  group: narrar
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  narrar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      # checkout esparso e sem blobs: não baixa os MP3 já gerados (repo pode ter GBs)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            entrada
+            gerador
+            .github
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: gerador/requirements.txt
+
+      - run: pip install -q -r gerador/requirements.txt
+
+      - name: Apagar livro
+        if: ${{ github.event.inputs.apagar != '' && github.event.inputs.apagar != null }}
+        env:
+          SLUG: ${{ github.event.inputs.apagar }}
+        run: python gerador/narrar.py --apagar "$SLUG"
+
+      - name: Narrar
+        if: ${{ github.event.inputs.apagar == '' || github.event.inputs.apagar == null }}
+        run: python gerador/narrar.py
