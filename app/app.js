@@ -321,6 +321,7 @@ function secao(cap, c) {
   if (!temAudio(c)) s.classList.add("sem-audio");
   const h = document.createElement("h2");
   h.textContent = cap.titulo;
+  if ((cap.parte || 1) > 1) { h.hidden = true; s.classList.add("cont"); } // continuação: sem título
   s.append(h);
   for (const p of cap.paras) { const el = document.createElement("p"); el.textContent = p; s.append(el); }
   return s;

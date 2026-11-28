@@ -46,6 +46,7 @@ label input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; 
 #l-texto p { margin: 0 0 .9em; text-align: justify; text-indent: 1.2em; }
 #l-texto .f { border-radius: 3px; transition: background .25s; cursor: pointer; }
 #l-texto .f.on { background: var(--destaque); }
+#l-texto section.cont { margin-top: -.9em; }
 #l-texto .sem-audio h2::after { content: " · ainda sem áudio"; font: 13px -apple-system, sans-serif; color: var(--suave); }
 
 #player { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(244, 236, 216, .96);

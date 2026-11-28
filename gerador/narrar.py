@@ -30,7 +30,7 @@ BIB = os.path.join(RAIZ, "biblioteca")
 INDICE = os.path.join(RAIZ, "biblioteca.json")
 CFG = json.load(open(os.path.join(RAIZ, "config.json"), encoding="utf-8"))
 NO_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
-INTERVALO_COMMIT = 60  # s: publica o progresso; a 1ª faixa é publicada na hora
+INTERVALO_COMMIT = 20  # s: publica o progresso; a 1ª faixa é publicada na hora
 
 
 # ---------------------------------------------------------------- git
@@ -149,7 +149,8 @@ async def sintetizar(texto, mp3, simular=False):
 
 async def narrar_capitulo(pasta, n, cap, simular):
     blocos = [cap["titulo"]] + cap["paras"]
-    texto = cap["titulo"] + ".\n\n" + "\n\n".join(cap["paras"])
+    # o título só é narrado na 1ª faixa do capítulo
+    texto = (cap["titulo"] + ".\n\n" if cap.get("parte", 1) == 1 else "") + "\n\n".join(cap["paras"])
     mp3 = os.path.join(pasta, f"cap-{n:03d}.mp3")
     for tentativa in range(6):
         try:
@@ -174,7 +175,7 @@ async def processar(arquivo, simular):
     os.makedirs(pasta, exist_ok=True)
     print(f"▶ {nome} → {slug}", flush=True)
 
-    titulo, autor, caps = extrair(arquivo, CFG["max_palavras_por_faixa"], CFG.get("palavras_primeira_faixa", 400))
+    titulo, autor, caps = extrair(arquivo, CFG["max_palavras_por_faixa"], CFG.get("palavras_primeira_faixa", 150))
     if not caps:
         raise RuntimeError("não encontrei texto (PDF escaneado? precisa de OCR)")
     with open(os.path.join(pasta, "texto.json"), "w", encoding="utf-8") as f:
@@ -201,7 +202,9 @@ async def processar(arquivo, simular):
             return await narrar_capitulo(pasta, i, caps[i], simular)
 
     ultimo = time.time()
-    for fut in asyncio.as_completed([tarefa(i) for i in faltam]):
+    # create_task na ordem do livro: com o semáforo (FIFO) o começo é narrado primeiro
+    tarefas = [asyncio.create_task(tarefa(i)) for i in faltam]
+    for fut in asyncio.as_completed(tarefas):
         i, dur = await fut
         livro["duracoes"][i] = dur
         livro["prontos"] = sum(d is not None for d in livro["duracoes"])

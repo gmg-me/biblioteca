@@ -230,8 +230,9 @@ def juntar_pequenos(caps, minimo=120):
 
 
 def fatiar(caps, maximo, primeira=None):
-    """Divide capítulos longos em faixas de áudio. A primeira faixa do livro é curta
-    (`primeira` palavras) para ficar pronta em segundos e você começar a ouvir logo."""
+    """Divide cada capítulo em faixas curtas de áudio (`parte` 1..n). A síntese é ~tempo real,
+    então faixas curtas narradas em paralelo ficam prontas antes de você chegar nelas.
+    A primeira faixa do livro é ainda menor (`primeira` palavras) para o áudio começar logo."""
     out = []
     for c in caps:
         partes, atual, n = [], [], 0
@@ -243,13 +244,12 @@ def fatiar(caps, maximo, primeira=None):
                 partes.append(atual)
                 atual, n = [], 0
         if atual:
-            if partes and n < maximo * 0.25 and not (primeira and not out and len(partes) == 1):
+            if partes and n < maximo * 0.3 and not (primeira and not out and len(partes) == 1):
                 partes[-1] += atual
             else:
                 partes.append(atual)
-        base = c["titulo"] or "Parte"
         for i, ps in enumerate(partes, 1):
-            out.append({"titulo": f"{base} ({i}/{len(partes)})" if len(partes) > 1 else base, "paras": ps})
+            out.append({"titulo": c["titulo"] or "Parte", "parte": i, "paras": ps})
     return out
 
 
@@ -262,7 +262,7 @@ def converter_para_epub(caminho):
     return destino
 
 
-def extrair(caminho, max_palavras=3000, primeira=400):
+def extrair(caminho, max_palavras=500, primeira=150):
     ext = os.path.splitext(caminho)[1].lower()
     if ext not in NATIVOS:
         caminho, ext = converter_para_epub(caminho), ".epub"
