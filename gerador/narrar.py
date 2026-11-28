@@ -30,7 +30,7 @@ BIB = os.path.join(RAIZ, "biblioteca")
 INDICE = os.path.join(RAIZ, "biblioteca.json")
 CFG = json.load(open(os.path.join(RAIZ, "config.json"), encoding="utf-8"))
 NO_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"
-INTERVALO_COMMIT = 240  # s: publica o progresso para já dar para ouvir os primeiros capítulos
+INTERVALO_COMMIT = 60  # s: publica o progresso; a 1ª faixa é publicada na hora
 
 
 # ---------------------------------------------------------------- git
@@ -62,8 +62,9 @@ def ler_indice():
 
 
 def salvar_indice(idx):
+    limpo = {"livros": [{k: v for k, v in l.items() if not k.startswith("_")} for l in idx["livros"]]}
     with open(INDICE, "w", encoding="utf-8") as f:
-        json.dump(idx, f, ensure_ascii=False, indent=1)
+        json.dump(limpo, f, ensure_ascii=False, indent=1)
 
 
 def entrada_do_livro(idx, slug):
@@ -173,7 +174,7 @@ async def processar(arquivo, simular):
     os.makedirs(pasta, exist_ok=True)
     print(f"▶ {nome} → {slug}", flush=True)
 
-    titulo, autor, caps = extrair(arquivo, CFG["max_palavras_por_faixa"])
+    titulo, autor, caps = extrair(arquivo, CFG["max_palavras_por_faixa"], CFG.get("palavras_primeira_faixa", 400))
     if not caps:
         raise RuntimeError("não encontrei texto (PDF escaneado? precisa de OCR)")
     with open(os.path.join(pasta, "texto.json"), "w", encoding="utf-8") as f:
@@ -206,7 +207,9 @@ async def processar(arquivo, simular):
         livro["prontos"] = sum(d is not None for d in livro["duracoes"])
         print(f"  ✓ {livro['prontos']}/{len(caps)}  {caps[i]['titulo'][:50]}", flush=True)
         salvar_indice(idx)
-        if time.time() - ultimo > INTERVALO_COMMIT:
+        primeira_pronta = livro["duracoes"][0] is not None and not livro.get("_pub0")
+        if primeira_pronta or time.time() - ultimo > INTERVALO_COMMIT:
+            livro["_pub0"] = True
             publicar(f"{livro['titulo']}: {livro['prontos']}/{len(caps)}")
             ultimo = time.time()
 

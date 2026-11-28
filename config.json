@@ -3,5 +3,6 @@
   "velocidade": "+0%",
   "tom": "+0Hz",
   "capitulos_em_paralelo": 3,
-  "max_palavras_por_faixa": 8000
+  "max_palavras_por_faixa": 3000,
+  "palavras_primeira_faixa": 400
 }

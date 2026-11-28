@@ -229,22 +229,21 @@ def juntar_pequenos(caps, minimo=120):
     return out
 
 
-def fatiar(caps, maximo):
-    """Divide capítulos longos em partes (arquivos de áudio menores)."""
+def fatiar(caps, maximo, primeira=None):
+    """Divide capítulos longos em faixas de áudio. A primeira faixa do livro é curta
+    (`primeira` palavras) para ficar pronta em segundos e você começar a ouvir logo."""
     out = []
     for c in caps:
-        if palavras(c["paras"]) <= maximo:
-            out.append(c)
-            continue
         partes, atual, n = [], [], 0
         for p in c["paras"]:
+            limite = primeira if (primeira and not out and not partes) else maximo
             atual.append(p)
             n += len(p.split())
-            if n >= maximo:
+            if n >= limite:
                 partes.append(atual)
                 atual, n = [], 0
         if atual:
-            if partes and n < maximo * 0.25:
+            if partes and n < maximo * 0.25 and not (primeira and not out and len(partes) == 1):
                 partes[-1] += atual
             else:
                 partes.append(atual)
@@ -263,7 +262,7 @@ def converter_para_epub(caminho):
     return destino
 
 
-def extrair(caminho, max_palavras=8000):
+def extrair(caminho, max_palavras=3000, primeira=400):
     ext = os.path.splitext(caminho)[1].lower()
     if ext not in NATIVOS:
         caminho, ext = converter_para_epub(caminho), ".epub"
@@ -273,4 +272,4 @@ def extrair(caminho, max_palavras=8000):
     caps = [c for c in caps if c["paras"]]
     for i, c in enumerate(caps, 1):
         c["titulo"] = c["titulo"] or f"Parte {i}"
-    return titulo, autor, fatiar(caps, max_palavras)
+    return titulo, autor, fatiar(caps, max_palavras, primeira)

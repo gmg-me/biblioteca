@@ -116,6 +116,9 @@ $("#c-salvar").onclick = async () => {
 
 /* ------------------------------------------------------------------ biblioteca */
 let pollBib = null;
+let enviados = LS.get("enviados", []); // uploads que ainda não apareceram no índice
+const slugify = (n) => n.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase()
+  .replace(/\.[^.]+$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "livro";
 
 async function telaBiblioteca() {
   mostrar("v-bib");
@@ -127,9 +130,12 @@ async function telaBiblioteca() {
   } catch (e) {
     aviso(navigator.onLine ? e.message : "Offline — mostrando o que já foi baixado.");
   }
+  enviados = enviados.filter((e) => !indice.livros.some((l) => l.slug === e.slug) && Date.now() - e.t < 15 * 60e3);
+  LS.set("enviados", enviados);
+  desenharLista();
   clearTimeout(pollBib);
-  if (indice.livros.some((l) => l.status === "narrando") && !$("#v-bib").hidden)
-    pollBib = setTimeout(telaBiblioteca, 30000);
+  if ((enviados.length || indice.livros.some((l) => l.status === "narrando")) && !$("#v-bib").hidden)
+    pollBib = setTimeout(telaBiblioteca, 8000);
 }
 
 function aviso(t) { const a = $("#b-aviso"); a.hidden = !t; a.textContent = t || ""; }
@@ -137,14 +143,16 @@ function aviso(t) { const a = $("#b-aviso"); a.hidden = !t; a.textContent = t ||
 function desenharLista() {
   const ul = $("#b-lista");
   ul.innerHTML = "";
-  $("#b-vazio").hidden = indice.livros.length > 0;
-  for (const l of indice.livros) {
+  const lista = [...enviados.map((e) => ({ slug: e.slug, titulo: e.nome, status: "fila" })), ...indice.livros];
+  $("#b-vazio").hidden = lista.length > 0;
+  for (const l of lista) {
     const li = document.createElement("li");
     const t = document.createElement("div");
     t.className = "t";
     t.textContent = l.titulo || l.slug;
     let s = "";
-    if (l.status === "narrando") s = `narrando… ${l.prontos || 0}/${l.capitulos || "?"}`;
+    if (l.status === "fila") s = "na fila… (~1 min)";
+    else if (l.status === "narrando") s = l.prontos ? `ouvir já · narrando ${l.prontos}/${l.capitulos}` : "preparando o primeiro trecho…";
     else if (l.status === "erro") s = `erro: ${l.erro || ""}`;
     if (s) { const sp = document.createElement("span"); sp.className = "s"; sp.textContent = s; t.append(sp); }
     t.onclick = () => (location.hash = "#/ler/" + encodeURIComponent(l.slug));
@@ -200,8 +208,10 @@ $("#b-arquivo").onchange = async (ev) => {
     const existente = await gh(p + "?ref=main");
     const sha = existente.ok ? (await existente.json()).sha : undefined;
     await gh(p, { method: "PUT", body: JSON.stringify({ message: `Adicionar ${f.name}`, content: b64, branch: "main", sha }) });
-    aviso("Enviado. A narração começa em ~1 min; os primeiros capítulos ficam prontos em poucos minutos.");
-    setTimeout(telaBiblioteca, 45000);
+    aviso("");
+    enviados.unshift({ slug: slugify(f.name), nome: f.name.replace(/\.[^.]+$/, ""), t: Date.now() });
+    LS.set("enviados", enviados);
+    telaBiblioteca();
   } catch (e) { aviso(e.message); }
 };
 
@@ -213,8 +223,12 @@ let seguir = LS.get("seguir", true);
 let fonte = LS.get("fonte", 19);
 document.documentElement.style.setProperty("--fonte", fonte + "px");
 
+let pollLer = null;
+let querTocar = false; // apertou ▶ antes de existir áudio
+
 async function abrirLivro(slug) {
   clearTimeout(pollBib);
+  clearTimeout(pollLer);
   mostrar("v-ler");
   if (L && L.slug === slug) return;
   fecharLivro();
@@ -224,7 +238,11 @@ async function abrirLivro(slug) {
   let livro;
   try { livro = await lerJSON(`biblioteca/${slug}/texto.json`); }
   catch (e) { art.innerHTML = `<p class="nota">${e.message}</p>`; return; }
-  if (!livro) { art.innerHTML = '<p class="nota">Livro ainda sendo preparado. Volte em instantes.</p>'; return; }
+  if (!livro) {
+    art.innerHTML = '<p class="nota">Preparando o livro… abre sozinho em instantes.</p>';
+    pollLer = setTimeout(() => location.hash === "#/ler/" + encodeURIComponent(slug) && abrirLivro(slug), 6000);
+    return;
+  }
 
   L = { slug, livro, meta, tempos: {}, cap: -1, segAtivos: [], url: null, carregando: null };
   document.title = livro.titulo;
@@ -245,9 +263,46 @@ async function abrirLivro(slug) {
     $("#p-cap").textContent = livro.capitulos[pos.c]?.titulo || "";
   }
   atualizarProgresso();
+  if (meta.status !== "pronto") vigiarNarracao();
+}
+
+async function vigiarNarracao() {
+  clearTimeout(pollLer);
+  if (!L) return;
+  const slug = L.slug;
+  try {
+    indice = (await lerJSON("biblioteca.json")) || indice;
+    LS.set("indice", indice);
+  } catch {}
+  if (!L || L.slug !== slug) return;
+  const meta = indice.livros.find((l) => l.slug === slug);
+  if (meta) {
+    L.meta = meta;
+    document.querySelectorAll("#l-texto section.sem-audio").forEach((s) => {
+      if (temAudio(+s.dataset.c)) s.classList.remove("sem-audio");
+    });
+    if (querTocar && L.cap < 0) {
+      const pos = LS.get("pos:" + slug, { c: 0, t: 0 });
+      if (temAudio(pos.c)) { querTocar = false; carregarCap(pos.c, pos.t || 0, true); }
+    }
+    if (meta.status === "pronto") return;
+  }
+  pollLer = setTimeout(vigiarNarracao, 8000);
+}
+
+/** iOS só deixa tocar depois de um toque: "destrava" o <audio> com silêncio dentro do gesto */
+function destravarAudio() {
+  if (audio.dataset.destravado) return;
+  audio.dataset.destravado = 1;
+  if (!audio.src) {
+    audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+    audio.play().then(() => audio.pause()).catch(() => {});
+  }
 }
 
 function fecharLivro() {
+  clearTimeout(pollLer);
+  querTocar = false;
   if (!L) return;
   salvarPos();
   audio.pause();
@@ -387,6 +442,7 @@ function atualizarDestaque(forcarScroll = false) {
 $("#l-texto").addEventListener("click", async (ev) => {
   const sp = ev.target.closest(".f");
   if (!sp || !L) return;
+  destravarAudio();
   const c = +sp.closest("section").dataset.c;
   const seg = L.tempos[c]?.segs[+sp.dataset.k];
   if (!seg) return;
@@ -401,12 +457,17 @@ const fmtVel = (v) => v.toFixed(v % 1 && (v * 10) % 1 ? 2 : 1).replace(".", ",")
 
 $("#p-play").onclick = async () => {
   if (!L) return;
-  if (!audio.paused) return audio.pause();
+  if (!audio.paused && L.cap >= 0) return audio.pause();
+  destravarAudio();
   if (L.cap < 0) {
     const pos = LS.get("pos:" + L.slug, { c: 0, t: 0 });
     let c = pos.c;
     while (c < L.livro.capitulos.length && !temAudio(c)) c++;
-    if (c >= L.livro.capitulos.length) { $("#p-cap").textContent = "Ainda sem áudio — a narração está em andamento."; return; }
+    if (c >= L.livro.capitulos.length) {
+      querTocar = true;
+      $("#p-cap").textContent = "Narrando o primeiro trecho… começa a tocar sozinho.";
+      return vigiarNarracao();
+    }
     return carregarCap(c, c === pos.c ? pos.t : 0, true);
   }
   audio.play().catch(() => {});
@@ -434,7 +495,7 @@ audio.addEventListener("timeupdate", () => {
   if (Math.floor(audio.currentTime) % 5 === 0) salvarPos();
 });
 audio.addEventListener("ended", async () => {
-  if (!L) return;
+  if (!L || L.cap < 0) return;
   const prox = L.cap + 1;
   if (prox < L.livro.capitulos.length && temAudio(prox)) await carregarCap(prox, 0, true);
   else { $("#p-cap").textContent = prox >= L.livro.capitulos.length ? "Fim do livro" : "Próximo capítulo ainda sem áudio"; salvarPos(); }
