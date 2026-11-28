@@ -15,7 +15,9 @@
     null,
     null,
     null,
-    428.9,
+    null,
+    null,
+    null,
     null,
     null,
     null,
@@ -34,10 +36,10 @@
    "titulo": "A Elegância do Ouriço",
    "autor": "Muriel Barbery",
    "arquivo": "A Elegancia do Ourico - Muriel Barbery.pdf",
-   "capitulos": 27,
+   "capitulos": 29,
    "status": "narrando",
    "erro": null,
-   "prontos": 1
+   "prontos": 0
   }
  ]
 }
