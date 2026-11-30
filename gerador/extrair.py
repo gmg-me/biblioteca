@@ -8,7 +8,7 @@ import tempfile
 from collections import Counter
 
 BLOCOS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "pre", "dd", "dt", "figcaption", "td"]
-NATIVOS = {".epub", ".pdf", ".docx", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml"}
+NATIVOS = {".epub", ".pdf", ".docx", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml", ".rtf"}
 
 
 def limpar(t):
@@ -229,6 +229,17 @@ def ler_txt(caminho):
     return "", "", por_titulos(blocos, ("h1",))
 
 
+def ler_rtf(caminho):
+    """RTF direto em Python (sem instalar o Calibre, que leva ~2 min no runner)."""
+    from striprtf.striprtf import rtf_to_text
+
+    raw = open(caminho, "rb").read().decode("latin-1")
+    texto = rtf_to_text(raw, errors="ignore")
+    tmp = os.path.join(tempfile.mkdtemp(), "t.txt")
+    open(tmp, "w", encoding="utf-8").write(re.sub(r"\n(?=\S)", "\n\n", texto))
+    return ler_txt(tmp)
+
+
 # ---------------------------------------------------------------- utilidades
 def juntar_pequenos(caps, minimo=120):
     """Remove capa/sumário etc. e junta capítulos minúsculos (epígrafe, título de parte) ao seguinte."""
@@ -291,7 +302,7 @@ def extrair(caminho, max_palavras=3000, primeira=150):
     if ext not in NATIVOS:
         caminho, ext = converter_para_epub(caminho), ".epub"
     leitor = {".epub": ler_epub, ".pdf": ler_pdf, ".docx": ler_docx, ".txt": ler_txt, ".md": ler_txt,
-              ".markdown": ler_txt, ".html": ler_html, ".htm": ler_html, ".xhtml": ler_html}[ext]
+              ".markdown": ler_txt, ".rtf": ler_rtf, ".html": ler_html, ".htm": ler_html, ".xhtml": ler_html}[ext]
     titulo, autor, caps = leitor(caminho)
     caps = [c for c in caps if c["paras"] and not eh_extra(c)] or [c for c in caps if c["paras"]]
     for c in caps:
