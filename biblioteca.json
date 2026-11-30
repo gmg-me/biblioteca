@@ -1,25 +1,6 @@
 {
  "livros": [
   {
-   "slug": "teste",
-   "duracoes": [
-    38.04,
-    41.64,
-    95.86,
-    194.38,
-    395.71,
-    758.54,
-    1168.2
-   ],
-   "titulo": "teste",
-   "autor": "Unknown",
-   "arquivo": "teste.rtf",
-   "capitulos": 7,
-   "status": "pronto",
-   "erro": null,
-   "prontos": 7
-  },
-  {
    "slug": "a-elegancia-do-ourico-muriel-barbery",
    "duracoes": [
     41.64,
