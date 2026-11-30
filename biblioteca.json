@@ -4,8 +4,8 @@
    "slug": "teste",
    "duracoes": [
     38.04,
-    null,
-    null,
+    41.64,
+    95.86,
     null,
     null,
     null,
@@ -17,7 +17,7 @@
    "capitulos": 7,
    "status": "narrando",
    "erro": null,
-   "prontos": 1
+   "prontos": 3
   },
   {
    "slug": "a-elegancia-do-ourico-muriel-barbery",
