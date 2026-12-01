@@ -1,6 +1,42 @@
 {
  "livros": [
   {
+   "slug": "das-ruas-p2-mint-2",
+   "duracoes": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "versao": 1796156725,
+   "titulo": "DAS RUAS P2 MINT 2",
+   "autor": "",
+   "arquivo": "DAS RUAS P2 MINT 2.pdf",
+   "idioma": "pt",
+   "capitulos": 22,
+   "status": "narrando",
+   "erro": null,
+   "prontos": 0
+  },
+  {
    "slug": "a-elegancia-do-ourico-muriel-barbery",
    "duracoes": [
     41.64,
