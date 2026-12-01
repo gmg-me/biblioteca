@@ -7,7 +7,7 @@ from faster_whisper import WhisperModel
 import subprocess, numpy as np
 
 def decode_audio(f, sampling_rate=16000):
-    raw = subprocess.run(['ffmpeg','-loglevel','error','-i',f,'-f','f32le','-ac','1','-ar',str(sampling_rate),'-'],capture_output=True,check=True).stdout
+    raw = subprocess.run([__import__('imageio_ffmpeg').get_ffmpeg_exe(),'-loglevel','error','-i',f,'-f','f32le','-ac','1','-ar',str(sampling_rate),'-'],capture_output=True,check=True).stdout
     return np.frombuffer(raw, np.float32)
 
 texto = open("diag/amostra.txt", encoding="utf-8").read()
