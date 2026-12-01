@@ -23,10 +23,7 @@ def ssml_com(lang_speak="en-US", wrap=False):
     return f
 
 VARIANTES = {
-    "A_padrao": ("pt-BR-ThalitaMultilingualNeural", orig),
-    "B_speak_ptBR": ("pt-BR-ThalitaMultilingualNeural", ssml_com("pt-BR")),
-    "C_lang_ptBR": ("pt-BR-ThalitaMultilingualNeural", ssml_com("pt-BR", wrap=True)),
-    "D_francisca": ("pt-BR-FranciscaNeural", orig),
+    "E_thalita_mono": ("pt-BR-ThalitaNeural", orig),
 }
 
 async def sintetiza(nome, voz, fn):
@@ -46,6 +43,8 @@ async def sintetiza(nome, voz, fn):
 modelo = WhisperModel("small", device="cpu", compute_type="int8")
 
 async def main():
+    vs = await edge_tts.list_voices()
+    print('VOZES pt-BR:', [(v['ShortName'], v['Gender']) for v in vs if v['Locale']=='pt-BR'], flush=True)
     for nome, (voz, fn) in VARIANTES.items():
         fr = await sintetiza(nome, voz, fn)
         if not fr: continue
