@@ -36,7 +36,11 @@ async function gh(url, opts = {}) {
 }
 const bruto = (p) => gh(`/contents/${caminho(p)}?ref=main`, { headers: { Accept: "application/vnd.github.raw+json" } });
 
-const chaveCache = (p) => new URL(`__dados/${cfg.repo}/${p}`, location.href).href;
+const chaveCache = (p) => {
+  // livro narrado de novo → nova "versao" → não reaproveita áudio/tempos antigos do cache
+  const l = indice.livros.find((x) => p.startsWith(`biblioteca/${x.slug}/`));
+  return new URL(`__dados/${cfg.repo}/${p}${l && l.versao ? "?v=" + l.versao : ""}`, location.href).href;
+};
 
 /** JSON do repositório. imutavel=true: usa cache se houver; senão rede primeiro, cache se offline. */
 async function lerJSON(p, imutavel = false) {

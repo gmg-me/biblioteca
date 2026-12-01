@@ -1,5 +1,21 @@
 {
-  "voz": "pt-BR-ThalitaMultilingualNeural",
+  "vozes": {
+    "pt": [
+      "pt-BR-ThalitaNeural",
+      "pt-BR-FranciscaNeural"
+    ],
+    "en": [
+      "pt-BR-ThalitaMultilingualNeural",
+      "en-US-AvaNeural"
+    ],
+    "es": [
+      "pt-BR-ThalitaMultilingualNeural",
+      "es-MX-DaliaNeural"
+    ],
+    "*": [
+      "pt-BR-ThalitaMultilingualNeural"
+    ]
+  },
   "velocidade": "+0%",
   "tom": "+0Hz",
   "capitulos_em_paralelo": 6,

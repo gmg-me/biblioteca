@@ -81,6 +81,37 @@ def slugify(nome):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:60] or "livro"
 
 
+# ---------------------------------------------------------------- idioma do livro
+PALAVRAS = {
+    "pt": "de a o que e do da em um para é com não uma os no se na por mais as dos como mas foi ao ele das tem à seu sua ou ser quando muito há nos já está eu também só pelo pela até isso ela entre era depois sem mesmo aos ter seus quem nas me esse eles estão você tinha foram essa num nem suas meu às minha têm numa pelos elas havia seja qual será nós tenho lhe deles essas esses pelas este fosse dele são então".split(),
+    "en": "the of and to in is that it for was on are as with his they be at one have this from or had by not but what some we can out other were all there when up use your how said an each she which do their time if will way about many then them would write like so these her long make thing see him two has look more day could go come did my sound no most number who over know than call first people may down side been now find".split(),
+    "es": "de la que el en y a los se del las un por con no una su para es al lo como más pero sus le ya o este sí porque esta entre cuando muy sin sobre también me hasta hay donde quien desde todo nos durante todos uno les ni contra otros ese eso ante ellos e esto mí antes algunos qué unos yo otro otras otra él tanto esa estos mucho quienes nada muchos cual poco ella estar estas algunas algo nosotros".split(),
+    "fr": "de la le et les des en un du une que est pour qui dans par plus pas au sur ne se ce il sont avec ou mais comme on tout nous sa son leurs aux elle été cette fait être".split(),
+    "it": "di e il la che in a per un è non una del le si i con da al dei della sono gli lo ma come anche più ha nel alla questo essere ci era".split(),
+    "de": "der die und in den von zu das mit sich des auf für ist im dem nicht ein eine als auch es an werden aus er hat dass sie nach wird bei einer um am sind noch wie".split(),
+}
+
+
+def idioma_do_livro(caps):
+    """Idioma predominante do texto inteiro (contagem de palavras funcionais)."""
+    cont = {k: 0 for k in PALAVRAS}
+    sets = {k: set(v) for k, v in PALAVRAS.items()}
+    for c in caps:
+        for p in c["paras"]:
+            for w in re.findall(r"[a-zà-ÿ]+", p.lower()):
+                for k, st in sets.items():
+                    if w in st:
+                        cont[k] += 1
+    # palavras comuns a pt/es ("de", "a", "que"...) contam para os dois; as exclusivas desempatam
+    return max(cont, key=cont.get)
+
+
+def vozes_para(idioma):
+    v = CFG.get("vozes", {})
+    lista = v.get(idioma) or v.get("*") or [CFG.get("voz", "pt-BR-ThalitaMultilingualNeural")]
+    return [lista] if isinstance(lista, str) else lista
+
+
 # ---------------------------------------------------------------- sincronia texto ↔ áudio
 def mapear(blocos, frases):
     """blocos: [titulo, p0, p1...]; frases: [(texto, t0, t1)] → segs [p, ini, fim, t0, t1]."""
@@ -113,7 +144,7 @@ def mapear(blocos, frases):
     return segs
 
 
-async def sintetizar(texto, mp3, simular=False):
+async def sintetizar(texto, mp3, simular=False, voz=None):
     """Retorna lista de frases (texto, t0, t1) e duração em segundos."""
     if simular:
         frases, t = [], 0.0
@@ -127,7 +158,7 @@ async def sintetizar(texto, mp3, simular=False):
 
     import edge_tts
 
-    com = edge_tts.Communicate(texto, CFG["voz"], rate=CFG["velocidade"], pitch=CFG["tom"],
+    com = edge_tts.Communicate(texto, voz, rate=CFG["velocidade"], pitch=CFG["tom"],
                                boundary="SentenceBoundary", receive_timeout=120)
     frases, nbytes = [], 0
     with open(mp3 + ".part", "wb") as f:
@@ -147,14 +178,15 @@ async def sintetizar(texto, mp3, simular=False):
     return frases, dur
 
 
-async def narrar_capitulo(pasta, n, cap, simular):
+async def narrar_capitulo(pasta, n, cap, simular, vozes):
     blocos = [cap["titulo"]] + cap["paras"]
     # o título só é narrado na 1ª faixa do capítulo
     texto = (cap["titulo"] + ".\n\n" if cap.get("parte", 1) == 1 else "") + "\n\n".join(cap["paras"])
     mp3 = os.path.join(pasta, f"cap-{n:03d}.mp3")
     for tentativa in range(6):
         try:
-            frases, dur = await sintetizar(texto, mp3, simular)
+            # 1ª voz da lista; se ela falhar 3 vezes seguidas, passa para a próxima (reserva)
+            frases, dur = await sintetizar(texto, mp3, simular, vozes[min(tentativa // 3, len(vozes) - 1)])
             break
         except Exception as e:  # noqa: BLE001
             if tentativa == 5:
@@ -187,7 +219,11 @@ async def processar(arquivo, simular):
     # se o texto mudou (livro reenviado), recomeça
     if livro.get("capitulos") != len(caps) or livro.get("arquivo") != nome:
         livro["duracoes"] = [None] * len(caps)
-    livro.update({"titulo": titulo or os.path.splitext(nome)[0], "autor": autor, "arquivo": nome,
+        livro["versao"] = int(time.time())  # o app usa isso para não tocar áudio antigo do cache
+    idioma = idioma_do_livro(caps)
+    vozes = vozes_para(idioma)
+    print(f"  idioma: {idioma} → voz: {vozes[0]}", flush=True)
+    livro.update({"titulo": titulo or os.path.splitext(nome)[0], "autor": autor, "arquivo": nome, "idioma": idioma,
                   "capitulos": len(caps), "status": "narrando", "erro": None})
     livro.setdefault("duracoes", [None] * len(caps))
     livro["prontos"] = sum(d is not None for d in livro["duracoes"])
@@ -199,7 +235,7 @@ async def processar(arquivo, simular):
 
     async def tarefa(i):
         async with sem:
-            return await narrar_capitulo(pasta, i, caps[i], simular)
+            return await narrar_capitulo(pasta, i, caps[i], simular, vozes)
 
     ultimo = time.time()
     # create_task na ordem do livro: com o semáforo (FIFO) o começo é narrado primeiro
@@ -234,9 +270,24 @@ def apagar(slug):
     publicar(f"Apagado: {slug}")
 
 
+def renarrar(slug):
+    """Põe o arquivo original de volta na fila e apaga a narração antiga."""
+    livro = next((l for l in ler_indice()["livros"] if l["slug"] == slug), None)
+    if not livro or not livro.get("arquivo"):
+        raise SystemExit(f"livro não encontrado: {slug}")
+    ext = os.path.splitext(livro["arquivo"])[1].lower()
+    conteudo = subprocess.run(["git", "show", f"HEAD:biblioteca/{slug}/original{ext}"], cwd=RAIZ,
+                              capture_output=True, check=True).stdout
+    apagar(slug)
+    with open(os.path.join(ENTRADA, livro["arquivo"]), "wb") as f:
+        f.write(conteudo)
+    publicar(f"Narrar de novo: {livro['titulo']}")
+
+
 async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apagar")
+    ap.add_argument("--renarrar")
     ap.add_argument("--simular", action="store_true")
     a = ap.parse_args()
     if NO_ACTIONS:
@@ -244,6 +295,9 @@ async def main():
         git("config", "user.email", "narrador@users.noreply.github.com")
     if a.apagar:
         apagar(a.apagar.strip())
+        return
+    if a.renarrar:
+        renarrar(a.renarrar.strip())
         return
     arquivos = sorted(os.path.join(ENTRADA, f) for f in os.listdir(ENTRADA) if not f.startswith("."))
     falhou = False
