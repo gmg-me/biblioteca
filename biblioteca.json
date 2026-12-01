@@ -3,15 +3,15 @@
   {
    "slug": "das-ruas-p2-mint-2",
    "duracoes": [
-    null,
+    85.01,
     68.09,
+    251.26,
     null,
     null,
     null,
     null,
     null,
-    null,
-    null,
+    159.89,
     null,
     null,
     null,
@@ -32,7 +32,7 @@
    "capitulos": 22,
    "status": "narrando",
    "erro": null,
-   "prontos": 1
+   "prontos": 4
   },
   {
    "slug": "a-elegancia-do-ourico-muriel-barbery",
