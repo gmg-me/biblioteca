@@ -3,7 +3,12 @@ import asyncio, json, os, sys, time
 from collections import Counter
 import edge_tts
 from edge_tts import communicate as C
-from faster_whisper import WhisperModel, decode_audio
+from faster_whisper import WhisperModel
+import subprocess, numpy as np
+
+def decode_audio(f, sampling_rate=16000):
+    raw = subprocess.run(['ffmpeg','-loglevel','error','-i',f,'-f','f32le','-ac','1','-ar',str(sampling_rate),'-'],capture_output=True,check=True).stdout
+    return np.frombuffer(raw, np.float32)
 
 texto = open("diag/amostra.txt", encoding="utf-8").read()
 orig = C.mkssml
